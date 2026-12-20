@@ -28,6 +28,104 @@
         "../Ore's-Lab/site"
       ],
       "port": 8768
+    },
+    {
+      "name": "marqlator-preview",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8769",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "../MarQlator/app"
+      ],
+      "port": 8769
+    },
+    {
+      "name": "sketnyar-preview",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8770",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "../SketNyar/app"
+      ],
+      "port": 8770
+    },
+    {
+      "name": "orescad-preview",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8771",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "../Ore's-CADw/app"
+      ],
+      "port": 8771
+    },
+    {
+      "name": "shimcat-preview",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8772",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "../Shim C.A.T Generator/app"
+      ],
+      "port": 8772
+    },
+    {
+      "name": "bolcalq-preview",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8773",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "../BolCalQ/app"
+      ],
+      "port": 8773
+    },
+    {
+      "name": "sequennyar-preview",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8774",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "../SequenNyar/app"
+      ],
+      "port": 8774
+    },
+    {
+      "name": "tpennyar-preview",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8775",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "../T-PenNyar/app"
+      ],
+      "port": 8775
     }
   ]
 }
