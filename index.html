@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset=utf-8>
+<meta name=viewport content="width=device-width,initial-scale=1">
+<title>手順ノート｜操作要領書</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#087e73">
+</head>
+<body>
+<header><strong>◩ 手順ノート</strong><button onclick="libraryView()">手順書一覧</button>
+<div id=docLine><input id=docTitle aria-label="手順書名" maxlength=60 value="検査結果の確認" placeholder="手順書名を入力"><small id=state role=status></small></div>
+<div class="edit historyPair"><button id=undoBtn disabled onclick="travel(false)" aria-keyshortcuts="Control+Z Meta+Z">↶ 元に戻す</button>
+<button id=redoBtn disabled onclick="travel(true)" aria-keyshortcuts="Control+Y Control+Shift+Z Meta+Shift+Z">↷ やり直す</button></div>
+<button class=edit id=versionBtn onclick="versionsView()">改訂履歴</button>
+<button id=saveBtn class="primary edit" onclick="saveDoc()">保存</button>
+<button id=toggle onclick="preview()">スマホで確認</button></header><div id=workspaceTabs class=edit>
+<button id=editTab class=on onclick="showStructure(false)">手順編集</button>
+<button id=boardTab onclick="showStructure(true)">構成管理</button>
+<button id=print onclick="paperView()">印刷プレビュー</button>
+</div>
+<div id=board>
+<div class=bar><h2>構成管理</h2><small id=boardCount></small>
+<button class=push onclick="addBoardStep()">＋ 空の手順</button>
+<button class=primary id=importBtn onclick="openImport()">取り込み・結合</button>
+<button onclick="exportSteps(false)">全体を書き出し（.nyar）</button></div>
+<div id=actions class=bar>
+<button onclick="pickAll()" id=pickAll>全選択</button>
+<button data-need onclick="shiftGroup(-1)">← 前へ</button>
+<button data-need onclick="shiftGroup(1)">次へ →</button>
+<button data-need onclick="duplicatePicked()">複製</button>
+<button data-need onclick="copyPicked()">コピー</button>
+<button id=putSteps onclick="pastePicked()">貼り付け</button>
+<button data-need onclick="chapterDialog()">章を設定</button>
+<button data-need onclick="toggleBreak()" id=breakBtn>直前で改ページ</button>
+<button data-need onclick="exportSteps(true)">選択分を書き出し（.nyar）</button>
+<button id=delPicked onclick="deletePicked()">削除</button></div>
+<div class=bar id=boardHelp><small>クリックで選択、Ctrl＋クリックで複数選択、Shift＋クリックで範囲選択。ドラッグで移動、ダブルクリックで編集。</small>
+<small class=push id=boardMsg role=status></small></div>
+<div id=boardRows></div>
+</div>
+<dialog id=chapterBox><form id=chapterForm>
+<h2>選択した手順に章を設定</h2>
+<label>章の名前<input id=chapterName list=chapterNames maxlength=60 placeholder="例　組立工程"></label><datalist id=chapterNames></datalist>
+<p>同じ名前の手順が連続すると、ひとつの章になります。空欄で章を解除できます。</p>
+<div class=bar><button type=button onclick="$('chapterBox').close()">キャンセル</button>
+<button class="primary push">適用</button></div>
+</form></dialog>
+<dialog id=importBox>
+<div class=bar><h2>手順の取り込み・結合</h2><button class=push onclick="$('importBox').close()">閉じる</button></div>
+<div class=bar><button class=primary onclick="$('jsonFiles').click()">ファイルを選択（.nyar / .json・複数可）</button><input id=jsonFiles type=file accept=".nyar,.json,application/json" multiple hidden>
+<select id=savedSource aria-label="保存済み手順書"></select><button id=localImport onclick="loadSavedSteps()">追加</button></div>
+<p id=importInfo role=status>保存済みの手順書やファイル（.nyar / .json）から必要な手順を選びます。元の手順書は変わりません。</p>
+<div id=importItems></div>
+<div class=bar><button onclick="checkImports(true)">全選択</button>
+<button onclick="checkImports(false)">解除</button><b id=importCount></b></div>
+<div class=bar style="margin-top:16px"><label>取り込み先 <select id=insertWhere><option value=end>末尾</option><option value=after>選択した手順の後</option><option value=before>選択した手順の前</option><option value=replace>選択した手順と置き換え</option><option value=new>新しい手順書として開く</option></select></label>
+<button class="push primary" id=applyImport onclick="applyImport()">取り込む</button></div>
+</dialog>
+
+<dialog id=versions aria-labelledby=versionHeading>
+<div class="bar revHeader"><h2 id=versionHeading>改訂履歴</h2><button class=push onclick="$('versions').close()">閉じる</button></div>
+<div id=revInfo role=status></div>
+<div id=revGrid>
+<div id=revList></div>
+<div id=revRight>
+<div class=bar><b id=versionLabel></b><button class="push primary" id=restoreVersion onclick="restoreVersionNow()" disabled>この版を復元</button></div>
+<div id=revPages></div>
+</div></div>
+</dialog>
+<dialog id=library aria-labelledby=libTitle>
+<div class=bar><h2 id=libTitle>手順書一覧</h2><button class=push onclick="$('library').close()">閉じる</button></div>
+<div class=bar><input type=search id=filterDoc aria-label="手順書を検索" placeholder="手順書名で検索" oninput="showDocs()"><button class=primary onclick="newDoc()">＋ 新規作成</button></div>
+<div id=docs></div>
+<div class=bar id=transfer><button onclick="backupAll()">すべてバックアップ</button><button class=push onclick="$('restoreFile').click()">ファイルから手順書を追加</button><input type=file id=restoreFile accept=".nyar,.json,application/json" hidden></div>
+<small id=libMsg role=status></small>
+<small>保存先はこのブラウザ内です。不要になった手順書は「削除」で改訂履歴ごと消せます（元に戻せません）。同じブラウザ・プロファイルで開いてください。閲覧データの削除やプライベートモードの終了で消える場合があります。大切な手順書は「すべてバックアップ」でファイルに残しておくと安心です。バックアップや書き出したファイル（.nyar）は、別のパソコンやブラウザで「ファイルから手順書を追加」すると開けます。</small>
+</dialog>
+
+<dialog id=creator aria-labelledby=dialogTitle>
+<form id=tableForm>
+<h2 id=dialogTitle>空の表を作成</h2>
+<p>1行目は見出しです。行数には見出しも含みます。</p>
+<div id=picker></div>
+<div class=bar><label>行数<input id=rows type=number min=1 max=100 required value=4></label><span>×</span><label>列数<input id=cols type=number min=1 max=30 required value=3></label></div>
+<p id=replaceNote>この手順の表を置き換えます。画面上部の「元に戻す」（Ctrl+Z）で元の表に戻せます。</p>
+<div class=bar><button type=button onclick="$('creator').close()">キャンセル</button>
+<button class="push primary" id=createGrid>表を作成</button></div>
+</form></dialog>
+<dialog id=contents aria-labelledby=tocTitle>
+<div class=bar><h2 id=tocTitle>写真付き目次</h2><button class=push onclick="$('contents').close()">閉じる</button></div>
+<input type=search id=query placeholder="手順名・説明・注意事項・表の内容で検索" aria-label="手順を検索" oninput="fillContents()">
+<div id=matches></div>
+</dialog>
+<main><aside><small>手順一覧</small><button id=batch onclick="$('batchFiles').click()">写真から一括作成</button>
+<input id=batchFiles type=file accept="image/*" multiple hidden>
+<small id=batchHelp>ファイル名順に、写真1枚につき1手順を末尾に追加</small>
+<div id=list></div></aside>
+<article><div class=bar id=stepActions><b id=count></b><button class=push onclick="openContents()">目次・検索</button>
+<button class=edit id=up onclick="moveStep(i,i-1)" aria-label="手順を上へ">↑</button>
+<button class=edit id=down onclick="moveStep(i,i+1)" aria-label="手順を下へ">↓</button>
+<button class=edit onclick="copyStep()">手順を複製</button>
+<button class=edit id=removeStep onclick="removeCurrent()">削除</button></div>
+<progress id=prog></progress><input id=heading aria-label="手順名">
+<div class=edit id=layouts><small>この手順の配置</small></div>
+<div id=media><div id=photo>
+<nav><button onclick="mode(0)">✥ 移動</button>
+<button onclick="mode(1)">↗ 矢印</button>
+<button onclick="mode(2)">◯ 丸</button>
+<button onclick="mode(3)">□ 四角</button>
+<button onclick="mode(4)">文字</button>
+<button onclick="mode(5)">① 番号</button>
+<button onclick="mode(6)">⊕ 拡大吹き出し</button>
+<button id=changePic class=push onclick="$('file').click()">写真を変更</button><input hidden type=file id=file multiple accept="image/*"></nav><div id=markPanel class=edit hidden>
+<label id=numSet>次の番号 <input id=stampNo type=number min=1 max=999 value=1></label>
+<label id=sizeSet>大きさ <select id=stampSize><option value=25>小</option><option value=37 selected>中</option><option value=52>大</option></select></label>
+<label id=lensSet>拡大率 <select id=lensZoom><option value=1.5>1.5倍</option><option value=2 selected>2倍</option><option value=3>3倍</option><option value=4>4倍</option></select></label>
+<small id=markHelp role=status></small></div>
+
+<div id=ratioBar class=edit><small>左右の幅</small><input id=ratio type=range aria-label="左側の写真の幅" min=20 max=80 step=1><b id=ratioText></b><button onclick="$('ratio').value=50;$('ratio').oninput()">均等</button></div>
+<div id=gallery><canvas width=1200 height=630 id=c></canvas></div>
+<div class=bar><button onclick="zoom(.8)">−</button><small id=scale></small><button onclick="zoom(1.25)">＋</button>
+<button onclick="fit()">全体を表示</button><small class=push>自動サイズ調整</small></div>
+<p id=hint>写真を各枠にドロップ。複数枚の一括選択もできます。写真番号を選ぶと、拡大の対象が切り替わります。書き込みや表の変更は、画面上部の「元に戻す」（Ctrl+Z）で取り消せます。</p>
+</div>
+
+<div id=gridBox>
+<div id=tools class=edit><button onclick="resizeGrid(1,0)">＋ 行</button>
+<button onclick="resizeGrid(0,1)">＋ 列</button>
+<button onclick="resizeGrid(-1,0)">最終行を削除</button>
+<button onclick="resizeGrid(0,-1)">最終列を削除</button></div>
+<div id="formatBar" class="edit">
+<button id="merge" onclick="combine(false)">結合</button>
+<button id="splitCell" onclick="combine(true)">結合解除</button>
+<button onclick="styleRange('align','left')">左揃え</button>
+<button onclick="styleRange('align','center')">中央</button>
+<button onclick="styleRange('align','right')">右揃え</button>
+<button onclick="equalize()">列幅を均等に</button>
+<div id="colors"><small>背景色</small><input type=color id=tint value="#fff1b6" aria-label="背景色を選択" onchange="styleRange('bg',this.value)"><button onclick="styleRange('bg','')">色を戻す</button></div>
+<small>セルをドラッグ、または Shift＋クリックで範囲選択。上のつまみを左右に動かして列幅を調整。</small></div>
+<div id=scroll></div>
+<div class=edit><textarea id=pasteBox aria-label="Excelから表を貼り付け" placeholder="Excelで範囲をコピー → ここに Ctrl＋V で表全体を置き換え"></textarea>
+<small id=msg role=status></small></div></div></div>
+<div class=fields><label>操作内容<textarea id=desc></textarea></label><label>⚠ 注意事項<textarea id=note></textarea></label></div>
+<footer><button id=prev onclick="jump(i-1)">← 前へ</button><span id=page></span><button id=next class=primary onclick="jump(i+1)">次へ →</button></footer></article></main><div id=controls>
+<button onclick="closePaper()">← 編集に戻る</button>
+<strong>A4 プレビュー</strong>
+<label>1ページあたり　<select id=limit onchange="paginate()"><option value=0>自動</option><option value=1>1手順</option><option value=2>2手順</option><option value=3>3手順</option><option value=4>4手順</option></select></label>
+<span id=total aria-live=polite></span>
+<button class="primary push" id=output onclick="window.print()">印刷・PDF保存</button>
+<div id=notice role=status></div></div><div id=paper></div>
+
+<script src="app.js"></script>
+</body>
+</html>
+
+

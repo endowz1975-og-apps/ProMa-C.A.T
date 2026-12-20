@@ -1,0 +1,9 @@
+# Copies left over from earlier work (not part of the app)
+/app/
+/app-v2/
+/app-merged/
+/testfiles/
+*.zip
+
+# Personal Claude Code settings
+.claude/settings.local.json
