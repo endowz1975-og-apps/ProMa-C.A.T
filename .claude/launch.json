@@ -14,6 +14,20 @@
         "app"
       ],
       "port": 8766
+    },
+    {
+      "name": "oreslab-preview",
+      "runtimeExecutable": "py",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8768",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "../Ore's-Lab/site"
+      ],
+      "port": 8768
     }
   ]
 }
