@@ -37,5 +37,5 @@
 ## ライセンス・クレジット
 
 - MIT License（`LICENSE`）
-- コードは Claude（Anthropic）の助けを借りて書きました。
+- コーディングは Anthropic 社の Claude 君にぶん投げました。
 - ChatGPT（OpenAI）、通称ちゃっぴーには、改善点の洗い出しや `.nyar` 形式のアイデアで相談に乗ってもらいました。
