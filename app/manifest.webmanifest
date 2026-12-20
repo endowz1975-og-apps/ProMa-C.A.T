@@ -25,7 +25,8 @@
     {
       "action": "./",
       "accept": {
-        "application/vnd.tejun-note.nyar": [
+        "application/vnd.oreapps.promacat.nyar": [
+          ".pmnyar",
           ".nyar"
         ]
       },

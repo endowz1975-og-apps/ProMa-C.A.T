@@ -1440,7 +1440,7 @@ function encodePhoto(a){
  }))
 }
 // `shared` lets a backup reuse one images array across manuals; photos are matched by content hash when known.
-// With shared.files (a Map) the photos go into the .nyar file as they are and images[] holds their paths;
+// With shared.files (a Map) the photos go into the .pmnyar file as they are and images[] holds their paths;
 // without it images[] holds data URLs, as in the older JSON files.
 async function packSteps(items,title=$('docTitle').value.trim()||'手順書',limit=$('limit').value,shared={images:[],refs:new Map(),files:new Map()}){
  const pack={format:'tejun-note',version:1,title,limit,items:[],images:shared.images},refs=shared.refs
@@ -1470,18 +1470,16 @@ async function exportSteps(part){
  try{
   if(included.some(o=>(o.extras?.length||0)>amount(o)-1||o.grid&&!withTable(o.layout)||o.layout==='only'&&!o.empty)&&!confirm('選択した手順に、現在の配置では表示されない写真や表があります。再編集用のファイルにはこれらも含まれます。書き出しますか？')){syncBoard('書き出しを中止しました。');return}
   let files=new Map(),data=await packSteps(included,undefined,undefined,{images:[],refs:new Map(),files})
-  await downloadNyar(safeFileName(data.title)+(part?'_選択分':'')+'.nyar',data,files)
+  await downloadNyar(safeFileName(data.title)+(part?'_選択分':''),data,files)
   syncBoard(included.length+'手順を書き出しました。改訂履歴は含みません。')
  }catch{syncBoard('書き出せませんでした。手順を分けてお試しください。')}
  finally{lock(false)}
 }
 function safeFileName(title){return (title||'手順書').replace(/[\\/:*?"<>|\u0000-\u001f]/g,'_').trim().slice(0,60)||'手順書'}
-// ---- .nyar files: a ZIP holding mimetype, manifest.json (the same data as a JSON export, with photo paths)
-// and images/<sha256>.<ext>. Written uncompressed (photos are already compressed); read stored or deflated.
-const nyarType='application/vnd.tejun-note.nyar',imageExt={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif','image/bmp':'bmp','image/avif':'avif'}
+// ---- Files: the shared Nyar format (nyar.js), extension .pmnyar. Older .nyar and .json files are still read.
+// Photos go in as images/<sha256>.<ext>, the rest as manifest.json (the same data as a JSON export, with photo paths).
+const nyarApp='promacat',imageExt={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif','image/bmp':'bmp','image/avif':'avif'}
 const extType=Object.fromEntries(Object.entries(imageExt).map(([t,e])=>[e,t]))
-const crcTable=(()=>{let t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})()
-function crc32(bytes){let c=0xffffffff;for(let j=0;j<bytes.length;j++)c=crcTable[(c^bytes[j])&255]^(c>>>8);return (c^0xffffffff)>>>0}
 // SVG photos are turned into PNG; other photos are kept byte for byte.
 async function photoBlob(a){
  let blob=await picture(a)
@@ -1489,90 +1487,21 @@ async function photoBlob(a){
  let cv=document.createElement('canvas');cv.width=a.naturalWidth||a.width;cv.height=a.naturalHeight||a.height;cv.getContext('2d').drawImage(a,0,0)
  return new Promise((resolve,reject)=>cv.toBlob(b=>b?resolve(b):reject(Error('picture')),'image/png'))
 }
-async function zipBlob(entries){
- const parts=[],central=[],enc=new TextEncoder(),now=new Date()
- const time=now.getHours()<<11|now.getMinutes()<<5|now.getSeconds()>>1,date=(now.getFullYear()-1980)<<9|(now.getMonth()+1)<<5|now.getDate()
- let offset=0
- for(let {name,data} of entries){
-  let bytes=data instanceof Uint8Array?data:new Uint8Array(await data.arrayBuffer()),file=enc.encode(name),crc=crc32(bytes)
-  let head=new DataView(new ArrayBuffer(30))
-  head.setUint32(0,0x04034b50,true);head.setUint16(4,20,true);head.setUint16(6,0x0800,true);head.setUint16(8,0,true)
-  head.setUint16(10,time,true);head.setUint16(12,date,true);head.setUint32(14,crc,true);head.setUint32(18,bytes.length,true);head.setUint32(22,bytes.length,true)
-  head.setUint16(26,file.length,true);head.setUint16(28,0,true)
-  let dir=new DataView(new ArrayBuffer(46))
-  dir.setUint32(0,0x02014b50,true);dir.setUint16(4,20,true);dir.setUint16(6,20,true);dir.setUint16(8,0x0800,true);dir.setUint16(10,0,true)
-  dir.setUint16(12,time,true);dir.setUint16(14,date,true);dir.setUint32(16,crc,true);dir.setUint32(20,bytes.length,true);dir.setUint32(24,bytes.length,true)
-  dir.setUint16(28,file.length,true);dir.setUint32(42,offset,true)
-  parts.push(head.buffer,file,bytes);central.push(dir.buffer,file)
-  offset+=30+file.length+bytes.length
-  if(offset>0xfffffff0)throw Error('too large')
- }
- let size=central.reduce((n,p)=>n+p.byteLength,0),end=new DataView(new ArrayBuffer(22))
- end.setUint32(0,0x06054b50,true);end.setUint16(8,entries.length,true);end.setUint16(10,entries.length,true)
- end.setUint32(12,size,true);end.setUint32(16,offset,true)
- return new Blob([...parts,...central,end.buffer],{type:'application/octet-stream'})
-}
-// Returns Map(name -> Uint8Array). Rejects encrypted, ZIP64, damaged (CRC) or oversized archives.
-async function unzip(buffer){
- const view=new DataView(buffer),u8=new Uint8Array(buffer),files=new Map(),dec=new TextDecoder()
- let eocd=-1
- for(let p=buffer.byteLength-22;p>=Math.max(0,buffer.byteLength-65557);p--)if(view.getUint32(p,true)===0x06054b50){eocd=p;break}
- requireFormat(eocd>=0)
- let count=view.getUint16(eocd+10,true),pos=view.getUint32(eocd+16,true),total=0
- requireFormat(count>0&&count<=20000&&pos<eocd)
- for(let k=0;k<count;k++){
-  requireFormat(pos+46<=buffer.byteLength&&view.getUint32(pos,true)===0x02014b50)
-  let flags=view.getUint16(pos+8,true),method=view.getUint16(pos+10,true),crc=view.getUint32(pos+16,true)
-  let csize=view.getUint32(pos+20,true),size=view.getUint32(pos+24,true),nlen=view.getUint16(pos+28,true),xlen=view.getUint16(pos+30,true),clen=view.getUint16(pos+32,true),local=view.getUint32(pos+42,true)
-  let name=dec.decode(u8.subarray(pos+46,pos+46+nlen))
-  pos+=46+nlen+xlen+clen
-  if(name.endsWith('/'))continue
-  requireFormat(!(flags&1)&&(method===0||method===8)&&csize!==0xffffffff&&size!==0xffffffff)
-  total+=size;requireFormat(total<=1024*1024*1024)
-  requireFormat(local+30<=buffer.byteLength&&view.getUint32(local,true)===0x04034b50)
-  let start=local+30+view.getUint16(local+26,true)+view.getUint16(local+28,true)
-  requireFormat(start+csize<=buffer.byteLength)
-  let raw=u8.subarray(start,start+csize),data
-  if(method===0)data=raw
-  else{
-   requireFormat(typeof DecompressionStream==='function')
-   data=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())
-  }
-  requireFormat(data.length===size&&crc32(data)===crc)
-  files.set(name,data)
- }
- return files
-}
-async function downloadNyar(name,data,files){
- const enc=new TextEncoder(),entries=[{name:'mimetype',data:enc.encode(nyarType)},{name:'manifest.json',data:enc.encode(JSON.stringify(data))}]
- for(let [path,blob] of files)entries.push({name:path,data:blob})
- let url=URL.createObjectURL(await zipBlob(entries))
- let link=document.createElement('a');link.href=url;link.download=name
- document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)
-}
-// Reads a .nyar (ZIP) or a JSON file and returns its manuals.
+async function downloadNyar(name,data,files){Nyar.save(name+Nyar.ext(nyarApp),await Nyar.build(nyarApp,data,files))}
+// Reads a .pmnyar / .nyar file or a JSON file and returns its manuals. Another app's file throws Nyar.OtherApp.
 async function parseFile(file){
- requireFormat(file.size<=1024*1024*1024)
- let buffer=await file.arrayBuffer(),u8=new Uint8Array(buffer,0,Math.min(4,buffer.byteLength))
- if(u8[0]!==0x50||u8[1]!==0x4b)return parseStepSource(new TextDecoder().decode(buffer))
- let all=await unzip(buffer)
- // A file unzipped and zipped again may sit inside one folder: use the folder that holds manifest.json.
- let manifests=[...all.keys()].filter(k=>k==='manifest.json'||/^[^/]+\/manifest\.json$/.test(k))
- requireFormat(manifests.length===1)
- let base=manifests[0].slice(0,-'manifest.json'.length),files=new Map()
- for(let [k,v] of all)if(k.startsWith(base))files.set(k.slice(base.length),v)
- let type=files.get('mimetype')
- requireFormat(!type||new TextDecoder().decode(type).trim()===nyarType)
+ let nyar=await Nyar.read(file,[nyarApp])
+ if(!nyar){requireFormat(file.size<=1024*1024*1024);return parseStepSource(await file.text())}
  let images=new Map()
- for(let [k,v] of files){
+ for(let [k,v] of nyar.files){
   let m=/^images\/[^/]+\.([a-z0-9]+)$/i.exec(k)
   if(m&&extType[m[1].toLowerCase()])images.set(k,new Blob([v],{type:extType[m[1].toLowerCase()]}))
  }
- return parseStepSource(new TextDecoder().decode(files.get('manifest.json')),images)
+ return parseStepSource(nyar.manifest,images)
 }
 function requireFormat(test){if(!test)throw Error('format')}
 // Returns a list of manuals: one for a normal export, several for a backup file.
-// `files` holds the photos of a .nyar file by path; JSON files carry data URLs instead.
+// `files` holds the photos of a .pmnyar file by path; JSON files carry data URLs instead.
 function parseStepSource(raw,files=null){
  let data
  try{data=JSON.parse(raw.replace(/^\uFEFF/,''))}catch{throw Error('format')}
@@ -1703,7 +1632,7 @@ async function openImport(){
   if(token!==importToken)return
   for(let d of docs.sort((a,b)=>b.time-a.time))$('savedSource').add(new Option(d.title+' ・ 第'+d.revision+'版',d.id))
   $('localImport').disabled=!docs.length
- }catch{$('importInfo').textContent='保存済み一覧を取得できません。ファイル（.nyar / .json）から取り込めます。'}
+ }catch{$('importInfo').textContent='保存済み一覧を取得できません。ファイル（.pmnyar / .json）から取り込めます。'}
 }
 $('importBox').onclose=()=>{incoming=[];importToken++;$('importItems').replaceChildren()}
 $('importBox').oncancel=e=>{if(loadingImport)e.preventDefault()}
@@ -1711,7 +1640,7 @@ async function readSources(sources){
  if(loadingImport||!sources.length)return
  loadingImport=true;$('importBox').inert=true
  $('importInfo').textContent='写真と手順を確認中…'
- let failed=[]
+ let failed=[],others=[]
  try{
   for(let source of sources){
    try{
@@ -1720,14 +1649,16 @@ async function readSources(sources){
      let items=await decodeSteps(doc)
      incoming.push({title:doc.title,limit:doc.limit,items:items.map(step=>({step,checked:true}))})
     }
-   }catch{failed.push(source.name||'保存済み手順書')}
+   }catch(e){if(Nyar.isOtherApp(e)){others.push('「'+e.fileName+'」は'+Nyar.apps[e.app].name+'用');Nyar.showOtherApp(e)}else failed.push(source.name||'保存済み手順書')}
   }
  }finally{
   loadingImport=false;$('importBox').inert=false
-  $('importInfo').textContent=failed.length?'読み込めませんでした（形式または画像を確認）　'+failed.join('、'):'必要な手順だけチェックし、下の取り込み先を選んでください。'
+  $('importInfo').textContent=failed.length?'読み込めませんでした（形式または画像を確認）　'+failed.join('、')
+   :others.length&&!incoming.length?'ほかのアプリのデータです（'+others.join('、')+'）。':'必要な手順だけチェックし、下の取り込み先を選んでください。'
   renderImports()
  }
 }
+for(let id of ['jsonFiles','restoreFile'])$(id).accept=Nyar.accept(nyarApp,'.nyar','.json','application/json')
 $('jsonFiles').onchange=e=>{readSources(Array.from(e.target.files));e.target.value=''}
 function loadSavedSteps(){let id=$('savedSource').value;if(id)return readSources([id])}
 function applyImport(){
@@ -1785,7 +1716,7 @@ async function backupAll(){
    entry.history=history.reverse()
    manuals.push(entry);versions+=1+history.length
   }
-  await downloadNyar('手順ノート_バックアップ_全'+manuals.length+'件_'+new Date().toLocaleDateString('sv')+'.nyar',
+  await downloadNyar('手順ノート_バックアップ_全'+manuals.length+'件_'+new Date().toLocaleDateString('sv'),
    {format:'tejun-note-backup',version:1,exported:new Date().toISOString(),manuals,images:shared.images},shared.files)
   $('libMsg').textContent=manuals.length+'件の手順書を、改訂履歴（計'+versions+'版）ごとバックアップしました。'+(missing?'　読み込めなかった古い版が'+missing+'件あり、含めていません。':'')
  }catch{alert('バックアップを作成できませんでした。')}
@@ -1855,8 +1786,9 @@ async function addFromFile(file){
    added.push({id,title:head.title,versions:1+history.length})
   }
  }catch(e){
+  if(Nyar.isOtherApp(e)&&!added.length){Nyar.showOtherApp(e);return}
   alert(added.length?added.length+'件まで追加したところで失敗しました。ブラウザの空き容量を確認してください。'
-   :'読み込めませんでした。手順ノートで書き出した .nyar ファイル（以前の .json も可）、またはバックアップファイルを選んでください。')
+   :'読み込めませんでした。ProMa-C.A.T で書き出した .pmnyar ファイル（以前の .nyar・.json も可）、またはバックアップファイルを選んでください。')
  }finally{lock(false)}
  if(!added.length)return
  records=(await readDB('index')).sort((a,b)=>b.time-a.time);showDocs()
@@ -1896,7 +1828,7 @@ async function openLastDoc(){
  }
 }
 const startup=openLastDoc()
-// ---- Installed app (PWA): offline support, and .nyar files opened by double-click ----
+// ---- Installed app (PWA): offline support, and .pmnyar files opened by double-click ----
 // The service worker needs https or localhost; opened as a file or over plain http the app works as before.
 if("serviceWorker" in navigator&&isSecureContext&&location.protocol!=="file:")navigator.serviceWorker.register("sw.js").catch(()=>{})
 // One exported manual opens in the editor (unsaved); a backup or several files are added to the list.
@@ -1907,7 +1839,7 @@ async function openLaunchedFiles(handles){
  if(!files.length||busy)return
  if(files.length===1){
   let file=files[0],docs
-  try{docs=await parseFile(file)}catch{alert("「"+file.name+"」を開けませんでした。手順ノートの .nyar ファイルか確認してください。");return}
+  try{docs=await parseFile(file)}catch(e){if(Nyar.isOtherApp(e))Nyar.showOtherApp(e);else alert("「"+file.name+"」を開けませんでした。ProMa-C.A.T の .pmnyar ファイルか確認してください。");return}
   if(docs.length===1&&!docs[0].revision){
    if(!canSwitch())return
    lock(true)

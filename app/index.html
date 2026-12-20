@@ -33,7 +33,7 @@
 <div class=bar><h2>構成管理</h2><small id=boardCount></small>
 <button class=push onclick="addBoardStep()">＋ 空の手順</button>
 <button class=primary id=importBtn onclick="openImport()">取り込み・結合</button>
-<button onclick="exportSteps(false)">全体を書き出し（.nyar）</button></div>
+<button onclick="exportSteps(false)">全体を書き出し（.pmnyar）</button></div>
 <div id=actions class=bar>
 <button onclick="pickAll()" id=pickAll>全選択</button>
 <button data-need onclick="shiftGroup(-1)">← 前へ</button>
@@ -43,7 +43,7 @@
 <button id=putSteps onclick="pastePicked()">貼り付け</button>
 <button data-need onclick="chapterDialog()">章を設定</button>
 <button data-need onclick="toggleBreak()" id=breakBtn>直前で改ページ</button>
-<button data-need onclick="exportSteps(true)">選択分を書き出し（.nyar）</button>
+<button data-need onclick="exportSteps(true)">選択分を書き出し（.pmnyar）</button>
 <button id=delPicked onclick="deletePicked()">削除</button></div>
 <div class=bar id=boardHelp><small>クリックで選択、Ctrl＋クリックで複数選択、Shift＋クリックで範囲選択。ドラッグで移動、ダブルクリックで編集。</small>
 <small class=push id=boardMsg role=status></small></div>
@@ -58,9 +58,9 @@
 </form></dialog>
 <dialog id=importBox>
 <div class=bar><h2>手順の取り込み・結合</h2><button class=push onclick="$('importBox').close()">閉じる</button></div>
-<div class=bar><button class=primary onclick="$('jsonFiles').click()">ファイルを選択（.nyar / .json・複数可）</button><input id=jsonFiles type=file accept=".nyar,.json,application/json" multiple hidden>
+<div class=bar><button class=primary onclick="$('jsonFiles').click()">ファイルを選択（.pmnyar / .json・複数可）</button><input id=jsonFiles type=file accept=".nyar,.json,application/json" multiple hidden>
 <select id=savedSource aria-label="保存済み手順書"></select><button id=localImport onclick="loadSavedSteps()">追加</button></div>
-<p id=importInfo role=status>保存済みの手順書やファイル（.nyar / .json）から必要な手順を選びます。元の手順書は変わりません。</p>
+<p id=importInfo role=status>保存済みの手順書やファイル（.pmnyar / .json）から必要な手順を選びます。元の手順書は変わりません。</p>
 <div id=importItems></div>
 <div class=bar><button onclick="checkImports(true)">全選択</button>
 <button onclick="checkImports(false)">解除</button><b id=importCount></b></div>
@@ -84,7 +84,7 @@
 <div id=docs></div>
 <div class=bar id=transfer><button onclick="backupAll()">すべてバックアップ</button><button class=push onclick="$('restoreFile').click()">ファイルから手順書を追加</button><input type=file id=restoreFile accept=".nyar,.json,application/json" hidden></div>
 <small id=libMsg role=status></small>
-<small>保存先はこのブラウザ内です。不要になった手順書は「削除」で改訂履歴ごと消せます（元に戻せません）。同じブラウザ・プロファイルで開いてください。閲覧データの削除やプライベートモードの終了で消える場合があります。大切な手順書は「すべてバックアップ」でファイルに残しておくと安心です。バックアップや書き出したファイル（.nyar）は、別のパソコンやブラウザで「ファイルから手順書を追加」すると開けます。</small>
+<small>保存先はこのブラウザ内です。不要になった手順書は「削除」で改訂履歴ごと消せます（元に戻せません）。同じブラウザ・プロファイルで開いてください。閲覧データの削除やプライベートモードの終了で消える場合があります。大切な手順書は「すべてバックアップ」でファイルに残しておくと安心です。バックアップや書き出したファイル（.pmnyar）は、別のパソコンやブラウザで「ファイルから手順書を追加」すると開けます。</small>
 </dialog>
 
 <dialog id=creator aria-labelledby=dialogTitle>
@@ -160,6 +160,7 @@
 <button class="primary push" id=output onclick="window.print()">印刷・PDF保存</button>
 <div id=notice role=status></div></div><div id=paper></div>
 
+<script src="nyar.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

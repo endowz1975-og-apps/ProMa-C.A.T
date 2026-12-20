@@ -1,7 +1,7 @@
 // Offline support: the app files are cached on install. Requests go to the network first so an
 // updated version is picked up at once; when the network is unavailable the cached copy is used.
 const CACHE = 'tejun-note-v1'
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png']
+const FILES = ['./', 'index.html', 'style.css', 'nyar.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png']
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()))
