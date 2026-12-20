@@ -1,9 +1,11 @@
 # Copies left over from earlier work (not part of the app)
-/app/
-/app-v2/
-/app-merged/
-/testfiles/
-*.zip
+/_old/
+
+# wrangler が使う作業用ファイル
+.wrangler
+.dev.vars*
+.env*
+node_modules/
 
 # Personal Claude Code settings
 .claude/settings.local.json

@@ -4,7 +4,15 @@
     {
       "name": "proma-cat",
       "runtimeExecutable": "py",
-      "runtimeArgs": ["-m", "http.server", "8766", "--bind", "127.0.0.1", "--directory", "."],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8766",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "app"
+      ],
       "port": 8766
     }
   ]
